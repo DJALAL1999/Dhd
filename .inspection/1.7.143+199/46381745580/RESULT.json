@@ -1,0 +1,27 @@
+{
+  "status": "success",
+  "steps": {
+    "build": {
+      "outputs": {},
+      "outcome": "success",
+      "conclusion": "success"
+    },
+    "verify": {
+      "outputs": {},
+      "outcome": "success",
+      "conclusion": "success"
+    },
+    "apk": {
+      "outputs": {
+        "artifact-id": "15359415680",
+        "artifact-digest": "bc269f16d4683915778d26763583f14f6a918ddcba675a6389281a266be4ea76",
+        "artifact-url": "https://github.com/DJALAL1999/Dhd/actions/runs/46381745580/artifacts/15359415680"
+      },
+      "outcome": "success",
+      "conclusion": "success"
+    }
+  },
+  "artifact_url": "https://github.com/DJALAL1999/Dhd/actions/runs/46381745580/artifacts/15359415680",
+  "run_url": "https://github.com/DJALAL1999/Dhd/actions/runs/46381745580",
+  "source_commit": "fe532731775d81b0c7b1d68949a40e9078bedd33"
+}
