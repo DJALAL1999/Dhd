@@ -1,0 +1,23 @@
+{
+  "status": "failure",
+  "steps": {
+    "build": {
+      "outputs": {},
+      "outcome": "failure",
+      "conclusion": "failure"
+    },
+    "verify": {
+      "outputs": {},
+      "outcome": "skipped",
+      "conclusion": "skipped"
+    },
+    "apk": {
+      "outputs": {},
+      "outcome": "skipped",
+      "conclusion": "skipped"
+    }
+  },
+  "artifact_url": "",
+  "run_url": "https://github.com/DJALAL1999/Dhd/actions/runs/46536273676",
+  "source_commit": "8302c9d18d191d3d0890af419659595f4d0c3e07"
+}
