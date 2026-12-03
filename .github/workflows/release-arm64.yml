@@ -9,7 +9,7 @@ concurrency:
   group: traderdesk-release-${{ github.ref }}
   cancel-in-progress: true
 env:
-  RELEASE: '1.63'
+  RELEASE: '1.64'
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -20,11 +20,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import os, pathlib, zipfile, stat, hashlib
-          found = sorted(pathlib.Path('.').glob('TraderDesk_Project_v1_63_*.zip'))
+          found = sorted(pathlib.Path('.').glob('TraderDesk_Project_v1_64_*.zip'))
           assert len(found) == 1
           a = found[0]
           b = a.read_bytes()
-          assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest() == '8c5e0798758c572b9dc8b748c679c88d948c52ed'
+          assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest() == '3908eb8fbcce383466bd15cb98b822395f5f9354'
           root = pathlib.Path('release-source').resolve()
           root.mkdir()
           with zipfile.ZipFile(a) as z:
@@ -62,7 +62,7 @@ jobs:
           path: |
             ~/.pub-cache
             ~/.android/build-cache
-          key: tools-${{ runner.os }}-${{ hashFiles('TraderDesk_Project_v1_63_*.zip') }}
+          key: tools-${{ runner.os }}-${{ hashFiles('TraderDesk_Project_v1_64_*.zip') }}
           restore-keys: |
             tools-${{ runner.os }}-
       - uses: subosito/flutter-action@v2
@@ -97,7 +97,7 @@ jobs:
           vcode = re.search(r"versionCode='([^']+)'", text).group(1)
           subprocess.run([str(tools/'apksigner'), 'verify', '--print-certs', str(src)], check=True)
           pathlib.Path('release-apk').mkdir()
-          dst = pathlib.Path('release-apk/TraderDesk-1.63-arm64-v8a-release.apk')
+          dst = pathlib.Path('release-apk/TraderDesk-1.64-arm64-v8a-release.apk')
           shutil.copy2(src, dst)
           info = dict(filename=dst.name, versionName=vname, versionCode=vcode, bytes=dst.stat().st_size, MiB=round(dst.stat().st_size/1048576, 2), sha256=hashlib.sha256(dst.read_bytes()).hexdigest())
           pathlib.Path('diagnostics').mkdir(exist_ok=True)
@@ -108,7 +108,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         id: apk
         with:
-          name: TraderDesk-1.63-ARM64-RELEASE-${{ github.run_number }}
+          name: TraderDesk-1.64-ARM64-RELEASE-${{ github.run_number }}
           path: release-apk/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
