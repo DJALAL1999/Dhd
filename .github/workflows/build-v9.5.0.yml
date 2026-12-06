@@ -1,0 +1,56 @@
+name: build-v9.5.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'EraOneTrainer_v*.zip'
+      - '.github/workflows/build-v9.5.0.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-eraonetrainer-950-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract latest archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zips = Get-ChildItem -Path . -Filter 'EraOneTrainer_v*.zip'
+          if (-not $zips) { throw 'No EraOneTrainer_v*.zip archive found.' }
+          $latest = $zips | Sort-Object { [version]([regex]::Match($_.Name, '\d+\.\d+\.\d+').Value) } -Descending | Select-Object -First 1
+          Write-Host "Building archive: $($latest.Name)"
+          Expand-Archive -Path $latest.FullName -DestinationPath 'src' -Force
+          Get-ChildItem -Path 'src' -Recurse -Force | Select-Object -First 200 FullName
+          $csproj = Get-ChildItem -Path 'src' -Recurse -Filter 'EraOneTrainer.csproj' | Select-Object -First 1
+          if (-not $csproj) { $csproj = Get-ChildItem -Path 'src' -Recurse -Filter '*.csproj' | Select-Object -First 1 }
+          if (-not $csproj) { throw 'No .csproj file found in the archive.' }
+          Write-Host "Project file content:"
+          Get-Content $csproj.FullName
+          "CSPROJ=$($csproj.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish win-x64 (framework-dependent)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet restore $env:CSPROJ -r win-x64
+          dotnet publish $env:CSPROJ -c Release -r win-x64 --self-contained false -p:DebugType=none -p:DebugSymbols=false -o publish
+      - name: Report output size
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path publish -Recurse -File
+          $files | Sort-Object Length -Descending | Select-Object -First 30 @{n='KB';e={[math]::Round($_.Length/1KB,1)}}, Name | Format-Table -AutoSize
+          $total = ($files | Measure-Object Length -Sum).Sum
+          Write-Host "TOTAL SIZE: $([math]::Round($total/1KB,1)) KB"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EraOneTrainer-win-x64
+          path: publish/**
+          if-no-files-found: error
