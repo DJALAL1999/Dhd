@@ -23,7 +23,15 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $zips = Get-ChildItem -Path . -Filter 'EraOneTrainer_v*.zip'
           if (-not $zips) { throw 'No EraOneTrainer_v*.zip archive found.' }
-          $latest = $zips | Sort-Object { [version]([regex]::Match($_.Name, '\d+\.\d+\.\d+').Value) } -Descending | Select-Object -First 1
+          function Get-Ver($name) {
+            $m = [regex]::Match($name, '\d+(?:[._]\d+)+')
+            if (-not $m.Success) { return [version]'0.0' }
+            $s = $m.Value -replace '_', '.'
+            $parts = @($s.Split('.') | Select-Object -First 4)
+            if ($parts.Count -lt 2) { return [version]'0.0' }
+            return [version]($parts -join '.')
+          }
+          $latest = $zips | Sort-Object { Get-Ver $_.Name } -Descending | Select-Object -First 1
           Write-Host "Building archive: $($latest.Name)"
           Expand-Archive -Path $latest.FullName -DestinationPath 'src' -Force
           Get-ChildItem -Path 'src' -Recurse -Force | Select-Object -First 200 FullName
