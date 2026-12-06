@@ -30,16 +30,25 @@ jobs:
           $csproj = Get-ChildItem -Path 'src' -Recurse -Filter 'EraOneTrainer.csproj' | Select-Object -First 1
           if (-not $csproj) { $csproj = Get-ChildItem -Path 'src' -Recurse -Filter '*.csproj' | Select-Object -First 1 }
           if (-not $csproj) { throw 'No .csproj file found in the archive.' }
+          Write-Host "Project file content:"
+          Get-Content $csproj.FullName
           "CSPROJ=$($csproj.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Publish win-x64
+      - name: Publish win-x64 (framework-dependent)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           dotnet restore $env:CSPROJ -r win-x64
-          dotnet publish $env:CSPROJ -c Release -r win-x64 --self-contained true -o publish
+          dotnet publish $env:CSPROJ -c Release -r win-x64 --self-contained false -p:DebugType=none -p:DebugSymbols=false -o publish
+      - name: Report output size
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path publish -Recurse -File
+          $files | Sort-Object Length -Descending | Select-Object -First 30 @{n='KB';e={[math]::Round($_.Length/1KB,1)}}, Name | Format-Table -AutoSize
+          $total = ($files | Measure-Object Length -Sum).Sum
+          Write-Host "TOTAL SIZE: $([math]::Round($total/1KB,1)) KB"
       - uses: actions/upload-artifact@v4
         with:
           name: EraOneTrainer-win-x64
