@@ -1,0 +1,81 @@
+name: EraOneTrainer Windows Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: eraonetrainer-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-Item 'EraOneTrainer.zip'
+          if ($zip.Length -ne 29352) { throw "Unexpected archive size: $($zip.Length)" }
+          $sha = (Get-FileHash -Algorithm SHA1 $zip.FullName).Hash.ToLower()
+          if ($sha -ne '130b9aa110e1460bcae42143172a83984d1666e4') { throw "Unexpected SHA-1: $sha" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $root = Join-Path $PWD 'eraonetrainer-source'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          try {
+            foreach ($entry in $archive.Entries) {
+              $name = $entry.FullName -replace '\\', '/'
+              if ([System.IO.Path]::IsPathRooted($name) -or $name -match '(^|/)\.\.(/|$)') { throw "Unsafe archive entry: $name" }
+            }
+            [System.IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $root)
+          } finally { $archive.Dispose() }
+          $project = Get-ChildItem -Path $root -Recurse -Filter 'pubspec.yaml' | Select-Object -First 1
+          if ($project) {
+            $dir = $project.DirectoryName
+            if (-not (Test-Path (Join-Path $dir 'windows'))) { throw 'Flutter project found but no Windows target.' }
+            "PROJECT_TYPE=flutter" | Out-File -FilePath $env:GITHUB_ENV -Append
+          } else {
+            $python = Get-ChildItem -Path $root -Recurse -Include 'main.py','app.py','run.py','requirements.txt' | Select-Object -First 1
+            if (-not $python) { throw 'No supported Windows project entry point found.' }
+            $dir = if ($python.PSIsContainer) { $python.FullName } else { $python.DirectoryName }
+            "PROJECT_TYPE=python" | Out-File -FilePath $env:GITHUB_ENV -Append
+          }
+          "PROJECT_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build Windows application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:PROJECT_DIR
+          if ($env:PROJECT_TYPE -eq 'flutter') {
+            flutter --version
+            flutter pub get
+            flutter build windows --release
+            $exe = Get-ChildItem -Path 'build/windows/x64/runner/Release' -Filter '*.exe' | Select-Object -First 1
+            if (-not $exe) { throw 'Windows executable not found.' }
+            New-Item -ItemType Directory -Path '..\..\..\..\release-output' | Out-Null
+            Copy-Item -Path 'build/windows/x64/runner/Release/*' -Destination '..\..\..\..\release-output' -Recurse -Force
+          } else {
+            if (Test-Path 'requirements.txt') { pip install -r requirements.txt }
+            pip install pyinstaller
+            $entry = @('main.py','app.py','run.py') | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $entry) { throw 'No Python entry point found.' }
+            pyinstaller --noconfirm --clean --onefile --name EraOneTrainer $entry
+            New-Item -ItemType Directory -Path '..\release-output' | Out-Null
+            Copy-Item -Path 'dist/EraOneTrainer.exe' -Destination '..\release-output' -Force
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EraOneTrainer-Windows-${{ github.run_number }}
+          path: release-output/*
+          if-no-files-found: error
