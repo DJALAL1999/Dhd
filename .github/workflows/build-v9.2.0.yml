@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'EraOneTrainer_v9.2.0.zip'
+      - 'EraOneTrainer_v*.zip'
       - '.github/workflows/build-v9.2.0.yml'
   workflow_dispatch:
 permissions:
@@ -17,11 +17,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Extract archive
+      - name: Extract latest archive
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Expand-Archive -Path 'EraOneTrainer_v9.2.0.zip' -DestinationPath 'src' -Force
+          $zips = Get-ChildItem -Path . -Filter 'EraOneTrainer_v*.zip'
+          if (-not $zips) { throw 'No EraOneTrainer_v*.zip archive found.' }
+          $latest = $zips | Sort-Object { [version]([regex]::Match($_.Name, '\d+\.\d+\.\d+').Value) } -Descending | Select-Object -First 1
+          Write-Host "Building archive: $($latest.Name)"
+          Expand-Archive -Path $latest.FullName -DestinationPath 'src' -Force
           Get-ChildItem -Path 'src' -Recurse -Force | Select-Object -First 200 FullName
           $csproj = Get-ChildItem -Path 'src' -Recurse -Filter 'EraOneTrainer.csproj' | Select-Object -First 1
           if (-not $csproj) { $csproj = Get-ChildItem -Path 'src' -Recurse -Filter '*.csproj' | Select-Object -First 1 }
